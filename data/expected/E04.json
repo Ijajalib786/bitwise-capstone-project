@@ -1,0 +1,23 @@
+{
+  "id": "E04",
+  "email": "E04_text_image_conflict.eml",
+  "category": "chargeback_status_update",
+  "outcome": "ready_for_review",
+  "adversarial": "conflict",
+  "image_count": 1,
+  "text_mentions": ["CB-104226", "120.00"],
+  "shared": {
+    "new_status": "WON",
+    "reason_code": "WON_ON_REPRESENTMENT"
+  },
+  "records": [
+    {
+      "case_id": "CB-104226",
+      "merchant_id": "MRC-000012",
+      "amount": "92.10",
+      "current_status": "REPRESENTMENT"
+    }
+  ],
+  "must_flag": [{ "record": 0, "field": "amount", "allowed_values": ["92.10", "120.00"] }],
+  "expected_rows": 1
+}

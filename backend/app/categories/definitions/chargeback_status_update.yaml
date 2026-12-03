@@ -1,0 +1,41 @@
+name: chargeback_status_update
+title: Chargeback Status Update
+description: >-
+  Change the status of one or more existing chargeback cases, for example after a case
+  was won on representment or a status was recorded wrongly.
+template: chargeback_status_update.sql.j2
+approved_tables:
+  - ops.chargebacks
+
+# One record per case. A record with no guard value is flagged for the reviewer.
+record_fields:
+  - {name: case_id, type: string, role: key, column: case_id, required: true,
+     pattern: 'CB-[0-9]{6}',
+     description: 'Chargeback case ID, written CB- followed by 6 digits, for example CB-104501.'}
+  - {name: merchant_id, type: string, role: guard, column: merchant_id,
+     pattern: 'MRC-[0-9]{6}',
+     description: 'Merchant ID of that case, written MRC- followed by 6 digits.'}
+  - {name: amount, type: money, role: guard, column: amount,
+     description: 'Chargeback amount in USD with exactly two decimals and no currency symbol or thousands separator, for example 1250.00.'}
+  - {name: current_status, type: enum, role: guard, column: status,
+     values: [OPEN, REPRESENTMENT, WON, LOST],
+     description: 'The status the case has now, as shown in the screenshot.'}
+
+shared_fields:
+  - {name: new_status, type: enum, role: change, column: status, required: true,
+     values: [OPEN, REPRESENTMENT, WON, LOST],
+     description: 'The status the sender wants every listed case changed to.'}
+  # A fixed list: no free text from an email is ever written to the database
+  - {name: reason_code, type: enum, role: change, column: status_reason,
+     values: [WON_ON_REPRESENTMENT, ISSUER_REVERSAL, DATA_CORRECTION],
+     description: 'Why the status changes. Use WON_ON_REPRESENTMENT only if the email says it was won on representment. Leave null if not stated.'}
+
+transitions:
+  from_field: current_status
+  to_field: new_status
+  allowed:
+    OPEN: [REPRESENTMENT, WON, LOST]
+    REPRESENTMENT: [WON, LOST]
+    LOST: [WON]
+
+expected_rows: record_count

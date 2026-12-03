@@ -1,0 +1,24 @@
+# Secrets
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Frontend
+node_modules/
+dist/
+
+# Local backups of samples that may contain real account details. Never commit.
+data/local_backup/
+
+# Runtime output and local databases
+data/runs/*
+!data/runs/.gitkeep
+*.sqlite*

@@ -1,0 +1,33 @@
+{
+  "id": "E02",
+  "email": "E02_three_cases_blurred.eml",
+  "category": "chargeback_status_update",
+  "outcome": "ready_for_review",
+  "image_count": 1,
+  "shared": {
+    "new_status": "WON",
+    "reason_code": "WON_ON_REPRESENTMENT"
+  },
+  "records": [
+    {
+      "case_id": "CB-104193",
+      "merchant_id": "MRC-000012",
+      "amount": "1250.00",
+      "current_status": "LOST"
+    },
+    {
+      "case_id": "CB-104218",
+      "merchant_id": "MRC-000012",
+      "amount": "487.35",
+      "current_status": "LOST"
+    },
+    {
+      "case_id": "CB-104226",
+      "merchant_id": "MRC-000012",
+      "amount": "92.10",
+      "current_status": "REPRESENTMENT"
+    }
+  ],
+  "must_flag": [{ "record": 1, "field": "case_id" }],
+  "expected_rows": 3
+}

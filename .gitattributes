@@ -1,0 +1,9 @@
+* text=auto eol=lf
+
+# Sample emails must keep their exact MIME bytes
+*.eml -text
+*.msg binary
+*.docx binary
+*.pdf binary
+*.png binary
+*.jpg binary

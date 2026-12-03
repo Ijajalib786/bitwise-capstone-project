@@ -1,0 +1,32 @@
+# Phase 0: sandbox database only. Backend and frontend containers arrive in Phase 8.
+# Variables live in config/.env, so every command needs it:
+#   docker compose --env-file config/.env up -d --wait db
+name: scriptsmith
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in config/.env and pass --env-file config/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in config/.env and pass --env-file config/.env}
+      POSTGRES_DB: ${SANDBOX_DB_NAME:-scriptsmith_sandbox}
+      # Read by db/roles.sql to create the restricted role the app uses
+      SANDBOX_DB_USER: ${SANDBOX_DB_USER:?Set SANDBOX_DB_USER in config/.env and pass --env-file config/.env}
+      SANDBOX_DB_PASSWORD: ${SANDBOX_DB_PASSWORD:?Set SANDBOX_DB_PASSWORD in config/.env and pass --env-file config/.env}
+    ports:
+      # Bound to loopback so the sandbox is never reachable from the network
+      - "127.0.0.1:${SANDBOX_DB_PORT:-5432}:5432"
+    volumes:
+      # PostgreSQL 18+ images keep data under /var/lib/postgresql
+      - pgdata:/var/lib/postgresql
+      # Schema, seed and role scripts, used by scripts/seed_db.py
+      - ./db:/sql:ro
+    healthcheck:
+      # -h forces TCP, so the temporary init-time server doesn't count as healthy
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
