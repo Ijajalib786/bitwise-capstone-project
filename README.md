@@ -2,7 +2,7 @@
 
 A human-supervised AI agent that turns payment-operations data-correction emails (text and screenshots) into validated SQL scripts. A named reviewer must approve every script, and the agent never runs a change against a real database. All data in this project is synthetic.
 
-**Status:** Phase 3 done on the chargeback slice. The foundation, the seeded sandbox database, the Chargeback Status Update category, five sample emails, the email parser and the Claude layer (classify, extract, clarify, validation, scoring) exist. The live evaluation on `claude-sonnet-5-5` passed all 15 runs (5 emails x 3 repeats). The other four categories and remaining samples are still to come, and no SQL is generated yet. Nothing here calls Claude unless you run the live evaluation.
+**Status:** Phase 4 done on the chargeback slice: SQL is built from a template, checked by a strict rule engine and tried on the sandbox with a guaranteed rollback (see "See the SQL for a sample"). Phase 3 summary: The foundation, the seeded sandbox database, the Chargeback Status Update category, five sample emails, the email parser and the Claude layer (classify, extract, clarify, validation, scoring) exist. The live evaluation on `claude-sonnet-5-5` passed all 15 runs (5 emails x 3 repeats). The other four categories and remaining samples are still to come. The LangGraph workflow, API and UI (Phases 5-7) are still to come. Nothing here calls Claude unless you run the live evaluation.
 
 ## Prerequisites
 Python 3.10+ (verified on 3.13), Node.js (verified on 26 LTS), Docker Desktop, Git.
@@ -44,6 +44,13 @@ Shows the text, headers and verified images the agent would receive, and saves t
 ```
 Works for `.eml` and `.msg` files.
 
+## See the SQL for a sample
+Builds the script from a golden answer (no Claude call, no credits), runs the safety checks and tries it on the sandbox. The trial always ends in a rollback.
+```powershell
+.\.venv\Scripts\python.exe scripts\show_sql.py E02
+```
+Re-seed first (`scripts\seed_db.py`) if the sandbox was created before Phase 4, so the schema carries the sandbox marker.
+
 ## Evaluate the Claude steps
 Dry run: shows exactly what would be sent and how many calls. **No network, no cost.**
 ```powershell
@@ -79,7 +86,8 @@ npm.cmd --prefix frontend run build
 - Claude only fills values into an approved structure; it never writes SQL. Its answer must come through one structured tool (a reply without it is repaired once), is treated as untrusted, and checked by code: wrong formats, low confidence, duplicate or missing rows, impossible status changes and text-versus-image conflicts are **flagged for the reviewer**, never silently fixed. Only code sets flags, never the model. The email is sent inside marked data tags and the sender cannot close them.
 - Text that tries to instruct an AI ("ignore all previous rules", SQL in a request) raises a warning flag for the reviewer, from Claude's own report (which can see images) and from an independent scan of the email text. It is a warning, not a block, and the scan can miss reworded or disguised attacks.
 - Email input is treated as hostile: the real image format is read from the bytes (PNG and JPEG only), images are re-saved as plain PNG without metadata and named by a counter, hidden HTML and invisible characters are removed, and size limits apply. A test mutates sample emails hundreds of times and requires a clean refusal, never a crash.
-- The app's database role can read the sandbox tables and update only three chargeback columns. It cannot insert, delete or change the schema. It **can** commit an allowed update, so the Phase 4 test runner must always roll back.
+- The app's database role can read the sandbox tables and update only three chargeback columns. It cannot insert, delete or change the schema. It **can** commit an allowed update, so the sandbox runner owns the transaction: it never sends COMMIT, always rolls back, and re-reads the rows to prove nothing changed. It also refuses to run unless the connection is the configured sandbox login on a database carrying the sandbox marker.
+- SQL is rendered by code from a template; no email text ever enters a script. A strict checker (allow-list of SELECT, UPDATE, BEGIN, ROLLBACK; key-based WHERE; a guard value on every row; exact row counts) must pass before the sandbox is touched, and is tested with an attack matrix and a mutation fuzz test.
 - `RequestState.can_approve` requires passing static and sandbox reports for exactly the current SQL. `passed` is computed from the evidence and cannot be set by input.
 - An `ExecutionReport` can only be built for an approved script with passing checks.
 

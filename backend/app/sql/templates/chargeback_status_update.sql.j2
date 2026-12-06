@@ -1,0 +1,18 @@
+-- ScriptSmith generated script. Do not edit by hand.
+-- Run: {{ run_id }}
+-- Category: {{ category }}
+-- Rows to change: {{ row_count }}
+-- The script ends with ROLLBACK. Changing it to COMMIT is a deliberate manual edit by the reviewer.
+
+-- Pre-change snapshot
+SELECT {{ select_columns }} FROM {{ table }} WHERE {{ key_column }} IN ({{ key_list }}) ORDER BY {{ key_column }};
+
+BEGIN;
+{% for row in rows %}
+UPDATE {{ table }} SET {{ row.set }} WHERE {{ row.where }};
+{% endfor %}
+
+-- Post-change snapshot (inside the transaction)
+SELECT {{ select_columns }} FROM {{ table }} WHERE {{ key_column }} IN ({{ key_list }}) ORDER BY {{ key_column }};
+
+ROLLBACK;
