@@ -25,6 +25,10 @@ def test_shipped_definitions_load():
     assert chargeback.key_field.name == "case_id"
     assert [f.name for f in chargeback.guard_fields] == ["merchant_id", "amount", "current_status"]
     assert chargeback.approved_tables == ("ops.chargebacks",)
+    assert chargeback.target_table == "ops.chargebacks"
+    assert chargeback.touch_columns == ("updated_at",)
+    assert [f.name for f in chargeback.change_fields] == ["new_status", "reason_code"]
+    assert chargeback.update_columns == ("status", "status_reason", "updated_at")
 
 
 def set_path(data, path, value):
@@ -39,6 +43,11 @@ def set_path(data, path, value):
         (["name"], "unknown"),
         (["approved_tables"], ["public.users"]),
         (["approved_tables"], []),
+        (["target_table"], "ops.merchants"),  # not one of the approved tables
+        (["target_table"], "public.users"),
+        (["touch_columns"], ["updated_at", "updated_at"]),
+        (["touch_columns"], ["status"]),  # already the column of a field
+        (["touch_columns"], ["updated_at; DROP"]),
         (["extra_setting"], True),
         (["record_fields", 0, "role"], "guard"),  # no key field left
         (["record_fields", 1, "role"], "key"),  # two key fields

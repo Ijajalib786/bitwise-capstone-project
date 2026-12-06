@@ -125,7 +125,12 @@ expected_rows: record_count     # a named rule; nothing from YAML is evaluated
 - **Roles:** `key` identifies the row; `guard` must also match it, so a misread ID that hits another real row changes nothing; `change` is written.
 - Every string field needs a pattern, so free text can't be declared.
 
-**Sandbox runner requirement (Phase 4):** the database role limits which columns can change but cannot stop a commit. The runner must control the transaction itself and must not execute the script's own `BEGIN`/`ROLLBACK` blindly.
+**SQL generation and checking (Phase 4, implemented):**
+- `sql/builder.py` renders the script from the category's Jinja2 template. Every value is re-validated against its field format first, identifiers come only from the YAML, and no email text (not even notes) reaches the script. One UPDATE per record; its WHERE is the key plus every guard value present.
+- `sql/checks.py` parses the script with sqlglot and applies an allow-list (only SELECT, UPDATE, BEGIN, ROLLBACK) through 12 rules: ascii_and_size, parses, allowed_statements, transaction_shape, statement_order, approved_tables, select_shape, update_set_clause, where_key_based, guard_present (a row with no guard is blocked), row_count_matches, header_run_id. Each rule reports on its own; the report carries the SQL's SHA-256.
+- `db/sandbox.py` runs a checked script. It refuses unchecked or altered SQL, proves it is the sandbox (configured login, not a superuser, schema marker `scriptsmith synthetic sandbox` set by `db/schema.sql`), sends only the parsed SELECT/UPDATE statements inside a transaction it owns (never the script's BEGIN/ROLLBACK, never COMMIT), requires each UPDATE to touch exactly one row, always rolls back, then re-reads the rows to prove nothing changed.
+- `sql/verify.py` (`prepare_script`) chains build, checks and sandbox; the sandbox is only reached when the checks pass. `scripts/show_sql.py E02` shows the result for a golden answer (no Claude call).
+- Residual risks: sqlglot may read SQL differently from PostgreSQL (mitigated by the allow-list, ASCII-only text, a token-level check that BEGIN/ROLLBACK carry no options, and column-level database privileges); the executed text is regenerated from the parse (`now()` becomes `CURRENT_TIMESTAMP`), while the SHA-256 covers the displayed script.
 
 ## 5. API surface
 

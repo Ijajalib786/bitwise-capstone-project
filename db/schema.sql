@@ -1,6 +1,11 @@
 -- Synthetic sandbox schema. Loaded by reset.sql, which creates schema "ops" first.
 -- No card numbers, bank account numbers or routing numbers anywhere.
 
+-- Marker the sandbox runner looks for before it runs anything, so a connection that was
+-- pointed at some other database is refused. Keep it in step with SANDBOX_MARKER in
+-- backend/app/db/sandbox.py.
+COMMENT ON SCHEMA ops IS 'scriptsmith synthetic sandbox';
+
 CREATE TABLE ops.merchants (
     merchant_id  text PRIMARY KEY CHECK (merchant_id ~ '^MRC-[0-9]{6}$'),
     name         text NOT NULL UNIQUE,

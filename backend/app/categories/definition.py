@@ -92,6 +92,9 @@ class CategoryDefinition(_Strict):
     description: NonBlankStr
     template: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*\.sql\.j2$")]
     approved_tables: tuple[SandboxTable, ...] = Field(min_length=1)
+    # The one table the UPDATE statements change, and columns set to now() on every change
+    target_table: SandboxTable
+    touch_columns: tuple[Name, ...] = ()
     record_fields: tuple[FieldDef, ...] = Field(min_length=1)
     shared_fields: tuple[FieldDef, ...] = ()
     transitions: Transitions | None = None
@@ -112,10 +115,30 @@ class CategoryDefinition(_Strict):
     def guard_fields(self) -> tuple[FieldDef, ...]:
         return tuple(f for f in self.record_fields if f.role is FieldRole.GUARD)
 
+    @property
+    def change_fields(self) -> tuple[FieldDef, ...]:
+        """Fields whose values are written, shared ones first (the order of the SET clause)."""
+        return tuple(
+            f for f in (*self.shared_fields, *self.record_fields) if f.role is FieldRole.CHANGE
+        )
+
+    @property
+    def update_columns(self) -> tuple[str, ...]:
+        """The only columns an UPDATE may set."""
+        return (*dict.fromkeys(f.column for f in self.change_fields), *self.touch_columns)
+
     @model_validator(mode="after")
     def _consistent(self) -> "CategoryDefinition":
         if self.name == UNKNOWN_CATEGORY:
             raise ValueError("'unknown' is reserved and cannot be defined")
+        if self.target_table not in self.approved_tables:
+            raise ValueError("target_table must be one of approved_tables")
+        if len(self.touch_columns) != len(set(self.touch_columns)):
+            raise ValueError("touch_columns must be unique")
+        if set(self.touch_columns) & {f.column for f in (*self.record_fields, *self.shared_fields)}:
+            raise ValueError("A touch column cannot also be the column of a field")
+        if not any(f.role is FieldRole.CHANGE for f in (*self.record_fields, *self.shared_fields)):
+            raise ValueError("A category needs at least one change field")
 
         every_field = (*self.record_fields, *self.shared_fields)
         names = [f.name for f in every_field]

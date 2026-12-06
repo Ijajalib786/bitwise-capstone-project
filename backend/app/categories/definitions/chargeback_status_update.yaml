@@ -6,6 +6,9 @@ description: >-
 template: chargeback_status_update.sql.j2
 approved_tables:
   - ops.chargebacks
+# The table the script changes, and columns set to now() whenever it does
+target_table: ops.chargebacks
+touch_columns: [updated_at]
 
 # One record per case. A record with no guard value is flagged for the reviewer.
 record_fields:

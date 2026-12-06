@@ -42,6 +42,7 @@ Routing: Unknown category → clarification draft; low confidence / failed check
 - Call Claude only through `app.llm` (`classify`, `extract`, `draft_clarification`, `run_ai_steps`). One tool per call, chosen automatically (newer models refuse a forced tool; a reply without the tool is repaired once). Claude returns values, never SQL, and every answer is untrusted until `app/llm/validation.py` has checked it. Flags are set by our code, never by the model. Email text goes inside `<email_data>` tags, never into the task text. Use `FakeLLM` (`app/llm/fake.py`) in tests.
 - Do not change a prompt without re-running `scripts\eval_llm.py`. Live runs spend credits: run them only with the user's go-ahead, cheaper model first. The Anthropic SDK in use depends on `httpx2`, not `httpx`.
 - Injection warnings come from two sources (`app/llm/injection.py`): the model's `ai_directed_text` report (covers images) and a code scan of the email text. They are warnings only, never a block, go first in `flags`, and are never passed into the reply to the sender.
+- SQL path (`app/sql`, `app/db/sandbox.py`): `build_script` re-validates every value and renders the template; no email text (notes included) may reach a script. `run_static_checks` is an allow-list (SELECT, UPDATE, BEGIN, ROLLBACK only); a row with no guard value is blocked; adding a category rule means adding a test in `tests/adversarial/`. `run_in_sandbox` refuses unchecked or altered SQL, verifies the sandbox identity and schema marker, sends only parsed SELECT/UPDATE statements, never commits, always rolls back and re-reads to prove it. Use `prepare_script` (`app/sql/verify.py`) rather than calling the pieces separately. Keep `SANDBOX_MARKER` in step with `db/schema.sql`.
 - Log every step as an event so it streams over SSE and lands in the audit record.
 
 ## Layout
@@ -82,6 +83,7 @@ python data/tools/sanitize_msg.py data/emails/*.msg   # strip real details from 
 .\.venv\Scripts\python.exe scripts\parse_email.py data\emails\E02_three_cases_blurred.eml   # show how an email parses
 python -m pytest -m db                      # database tests (needs seeded sandbox)
 python -m pytest -m llm                     # live Claude test (SPENDS CREDITS; only with the user's go-ahead)
+.\.venv\Scripts\python.exe scripts\show_sql.py E02                  # build, check and sandbox-try a golden answer (no Claude, always rolled back)
 .\.venv\Scripts\python.exe scripts\eval_llm.py --dry-run            # show prompts and call count, no network
 .\.venv\Scripts\python.exe scripts\eval_llm.py --live --model claude-sonnet-5-5 --repeat 3   # live evaluation (SPENDS CREDITS)
 python -m uvicorn app.main:app --reload --app-dir backend   # API
