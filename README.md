@@ -2,7 +2,7 @@
 
 A human-supervised AI agent that turns payment-operations data-correction emails (text and screenshots) into validated SQL scripts. A named reviewer must approve every script, and the agent never runs a change against a real database. All data in this project is synthetic.
 
-**Status:** Phase 4 done on the chargeback slice: SQL is built from a template, checked by a strict rule engine and tried on the sandbox with a guaranteed rollback (see "See the SQL for a sample"). Phase 3 summary: The foundation, the seeded sandbox database, the Chargeback Status Update category, five sample emails, the email parser and the Claude layer (classify, extract, clarify, validation, scoring) exist. The live evaluation on `claude-sonnet-5-5` passed all 15 runs (5 emails x 3 repeats). The other four categories and remaining samples are still to come. The LangGraph workflow, API and UI (Phases 5-7) are still to come. Nothing here calls Claude unless you run the live evaluation.
+**Status:** Phase 5 done: the LangGraph workflow runs email, review pause and package (see "Run the whole graph"). Phase 4 done on the chargeback slice: SQL is built from a template, checked by a strict rule engine and tried on the sandbox with a guaranteed rollback (see "See the SQL for a sample"). Phase 3 summary: The foundation, the seeded sandbox database, the Chargeback Status Update category, five sample emails, the email parser and the Claude layer (classify, extract, clarify, validation, scoring) exist. The live evaluation on `claude-sonnet-5-5` passed all 15 runs (5 emails x 3 repeats). The other four categories and remaining samples are still to come. The LangGraph workflow, API and UI (Phases 5-7) are still to come. Nothing here calls Claude unless you run the live evaluation.
 
 ## Prerequisites
 Python 3.10+ (verified on 3.13), Node.js (verified on 26 LTS), Docker Desktop, Git.
@@ -51,6 +51,13 @@ Builds the script from a golden answer (no Claude call, no credits), runs the sa
 ```
 Re-seed first (`scripts\seed_db.py`) if the sandbox was created before Phase 4, so the schema carries the sandbox marker.
 
+## Run the whole graph
+Runs a sample email through every step, pauses for review, applies a decision and writes the package under `data/runs/dev-graph/`. Claude is replaced by a fake that answers with the golden answers, so **nothing is sent and no credits are spent**:
+```powershell
+.\.venv\Scripts\python.exe scripts\run_graph.py E02 --decision approve
+```
+Other decisions: `reject`, `clarify`, `edit` (changes the new status to LOST, then approves). Use `E03` with `clarify` for an unknown request. `--no-sandbox` swaps the database for a stand-in. `--live` uses real Claude and spends credits.
+
 ## Evaluate the Claude steps
 Dry run: shows exactly what would be sent and how many calls. **No network, no cost.**
 ```powershell
@@ -88,6 +95,7 @@ npm.cmd --prefix frontend run build
 - Email input is treated as hostile: the real image format is read from the bytes (PNG and JPEG only), images are re-saved as plain PNG without metadata and named by a counter, hidden HTML and invisible characters are removed, and size limits apply. A test mutates sample emails hundreds of times and requires a clean refusal, never a crash.
 - The app's database role can read the sandbox tables and update only three chargeback columns. It cannot insert, delete or change the schema. It **can** commit an allowed update, so the sandbox runner owns the transaction: it never sends COMMIT, always rolls back, and re-reads the rows to prove nothing changed. It also refuses to run unless the connection is the configured sandbox login on a database carrying the sandbox marker.
 - SQL is rendered by code from a template; no email text ever enters a script. A strict checker (allow-list of SELECT, UPDATE, BEGIN, ROLLBACK; key-based WHERE; a guard value on every row; exact row counts) must pass before the sandbox is touched, and is tested with an attack matrix and a mutation fuzz test.
+- The graph pauses at `interrupt()`; only an approved decision for a script whose checks and sandbox trial passed writes the package. Failed, invalid or over-limit decisions leave the run waiting.
 - `RequestState.can_approve` requires passing static and sandbox reports for exactly the current SQL. `passed` is computed from the evidence and cannot be set by input.
 - An `ExecutionReport` can only be built for an approved script with passing checks.
 

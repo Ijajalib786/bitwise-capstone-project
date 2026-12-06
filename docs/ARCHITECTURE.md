@@ -52,6 +52,23 @@ parse_email ─► extract_images ─► classify ──(Unknown)──► draft
                                   finalize ─► END  (package: .sql + report.json, Teams "approved")
 ```
 
+**Diagram of the implemented graph** (generated from the compiled graph; the "run failed, so end" exit that every step has is left out):
+
+```mermaid
+flowchart TD
+    S([start]) --> parse_email --> extract_images --> classify
+    classify -->|unknown type| draft_clarification
+    classify --> extract_fields
+    extract_fields -->|no rows| draft_clarification
+    extract_fields --> build_sql
+    build_sql --> static_checks --> sandbox_test --> prepare_review --> human_review
+    human_review -->|approve, only if checks passed| finalize --> E([end])
+    human_review -->|edit| apply_edits --> validate_fields --> build_sql
+    human_review -->|clarify| draft_clarification --> E
+    human_review -->|reject| E
+    human_review -->|refused or invalid decision| prepare_review
+```
+
 - **State** (`RequestState`, Pydantic): `run_id, email, images[], classification, extraction{shared, records[]}, flags[], sql, static_report, sandbox_report, review{decision, reviewer, edits, reason, ts}, clarification_draft, status, events[]`.
 - **Routing** is conditional edges: unknown category → clarification; low confidence or failed checks → still go to review, with flags (approval disabled if checks failed).
 - **Checkpointer** (SQLite) persists state at each node so the paused review survives restarts. Resume with `Command(resume=decision)`.
@@ -131,6 +148,8 @@ expected_rows: record_count     # a named rule; nothing from YAML is evaluated
 - `db/sandbox.py` runs a checked script. It refuses unchecked or altered SQL, proves it is the sandbox (configured login, not a superuser, schema marker `scriptsmith synthetic sandbox` set by `db/schema.sql`), sends only the parsed SELECT/UPDATE statements inside a transaction it owns (never the script's BEGIN/ROLLBACK, never COMMIT), requires each UPDATE to touch exactly one row, always rolls back, then re-reads the rows to prove nothing changed.
 - `sql/verify.py` (`prepare_script`) chains build, checks and sandbox; the sandbox is only reached when the checks pass. `scripts/show_sql.py E02` shows the result for a golden answer (no Claude call).
 - Residual risks: sqlglot may read SQL differently from PostgreSQL (mitigated by the allow-list, ASCII-only text, a token-level check that BEGIN/ROLLBACK carry no options, and column-level database privileges); the executed text is regenerated from the parse (`now()` becomes `CURRENT_TIMESTAMP`), while the SHA-256 covers the displayed script.
+
+**Workflow (Phase 5, implemented):** `graph/builder.py` wires the nodes in the diagram above; `graph/runner.py` (`RunService`) starts runs (`start_file`, `start_pasted`), resumes them with a `ReviewDecision` and reads state. The run is saved in SQLite (`data/app.sqlite`, thread id = run id) as plain JSON. A `prepare_review` node saves the `awaiting_review` status, then `human_review` calls `interrupt()`. Approval is refused unless `RequestState.can_approve` holds for exactly the current SQL; `finalize` checks again and builds the `ExecutionReport` before `audit/package.py` writes `package/<run_id>.sql` and `report.json`. Edits re-validate, rebuild and re-check the script (limit 10). Errors end the run as `failed` with a safe message; nothing from the email or the script is put in an event.
 
 ## 5. API surface
 
