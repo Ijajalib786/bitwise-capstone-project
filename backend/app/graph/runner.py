@@ -45,7 +45,7 @@ class RunService:
             raise RunError("A run with this ID already exists.")
         return run_id
 
-    def start_file(
+    def create_file(
         self,
         data: bytes,
         filename: str | None = None,
@@ -53,6 +53,7 @@ class RunService:
         run_id: str | None = None,
         category_override: str | None = None,
     ) -> RequestState:
+        """Save the submitted file and return the new run. Nothing is executed yet."""
         run_id = self._new_run_id(run_id)
         folder = self.deps.run_dir(run_id) / "source"
         folder.mkdir(parents=True)
@@ -63,9 +64,12 @@ class RunService:
             source_name=(filename or None) and filename[:200],
             category_override=category_override,
         )
-        return self._run(state)
+        return state
 
-    def start_pasted(
+    def start_file(self, data: bytes, filename: str | None = None, **options: Any) -> RequestState:
+        return self.execute(self.create_file(data, filename, **options))
+
+    def create_pasted(
         self,
         text: str,
         images: Sequence[tuple[str, bytes]] = (),
@@ -73,6 +77,7 @@ class RunService:
         run_id: str | None = None,
         category_override: str | None = None,
     ) -> RequestState:
+        """Save pasted text and images and return the new run. Nothing is executed yet."""
         run_id = self._new_run_id(run_id)
         run_dir = self.deps.run_dir(run_id)
         (run_dir / "source").mkdir(parents=True)
@@ -83,9 +88,15 @@ class RunService:
         state = RequestState(
             run_id=run_id, source_kind="pasted", category_override=category_override
         )
-        return self._run(state)
+        return state
 
-    def _run(self, state: RequestState) -> RequestState:
+    def start_pasted(
+        self, text: str, images: Sequence[tuple[str, bytes]] = (), **options: Any
+    ) -> RequestState:
+        return self.execute(self.create_pasted(text, images, **options))
+
+    def execute(self, state: RequestState) -> RequestState:
+        """Run a new run up to the review pause (or its end)."""
         self._graph.invoke({"run": state.model_dump(mode="json")}, self._config(state.run_id))
         return self.get_state(state.run_id)
 

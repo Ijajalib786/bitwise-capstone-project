@@ -153,16 +153,25 @@ expected_rows: record_count     # a named rule; nothing from YAML is evaluated
 
 ## 5. API surface
 
+Implemented in `backend/app/api/`. All paths are under `/api`; the server is meant to listen on 127.0.0.1 only and has no login (the reviewer types a name).
+
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/api/requests` | Submit email file or pasted text + images, optional category override |
-| GET | `/api/requests` | History / audit list |
-| GET | `/api/requests/{id}` | Full state: fields, SQL, reports, decision |
-| GET | `/api/requests/{id}/events` | SSE live log |
-| POST | `/api/requests/{id}/review` | `approve` / `edit` / `reject` / `clarify` (guarded server-side) |
-| GET | `/api/requests/{id}/package` | Download .sql + report.json (only after approval) |
-| GET | `/api/templates` | Template library |
-| GET | `/api/config`, PUT | Threshold, webhook, folders |
+| POST | `/api/requests` | Multipart: `file` (.eml/.msg) or `text` + `images[]`, optional `category`. Answers 202 with `run_id`; the graph runs in a worker thread (503 without an Anthropic key, 413/422 for bad uploads) |
+| GET | `/api/requests` | History: `status`, `limit`, `offset` |
+| GET | `/api/requests/{id}` | Full state: flags, extraction, SQL, both reports, review payload, `can_approve` |
+| GET | `/api/requests/{id}/images/{n}` | The verified PNG; `n` must be an existing image number |
+| GET | `/api/requests/{id}/events` | SSE: replays stored events, follows new ones, closes on a terminal status. Resume with `Last-Event-ID` or `?after=`; `?follow=false` replays only |
+| POST | `/api/requests/{id}/review` | `approve` / `edit` / `reject` / `clarify`. Same refusal check as the graph (`human_review.refusal`): 409 when not waiting, busy, or approval/edit refused (recorded as a refused decision). The server stamps the decision time |
+| GET | `/api/requests/{id}/package` (+ `/sql`, `/report`) | Zip or single file; 404 unless the run is approved |
+| GET | `/api/templates` | Categories: fields, roles, target table |
+| GET, PUT | `/api/config` | Threshold (0-1, new runs) and Teams on/off. The Teams address is never returned or settable |
+
+### Supporting pieces
+- **Audit store** (`app/audit/store.py`, SQLite WAL, `data/app.sqlite`): tables `requests`, `events`, `decisions`, `settings`. Short-lived connection per call so any thread can write. It never holds SQL or email text. Runs left `processing` by a crash are marked failed at startup.
+- **ApiService** (`app/api/service.py`): executor-based background runs, a per-run busy lock, notifications on status transitions only (an edit loop does not repeat "review pending").
+- **Tracing** (`app/observability/langfuse_utils.py`): a no-op without keys. One trace per run (id derived from the run id), a span per graph node, one generation per Claude call (via `TracingClient`), scores for flags, confidence, checks, sandbox and the reviewer's decision. Content (email text, values, Claude's answers) goes only when `LANGFUSE_CAPTURE_CONTENT` is true; images and SQL never go. Errors are swallowed.
+- **Teams** (`app/notify/teams.py`): Adaptive Card with run id, category, rows, flag count, status and a link. No email text or SQL. https and an allow-list of Microsoft hosts; retries with backoff; failure never affects a run.
 
 ## 6. Code structure
 

@@ -86,8 +86,8 @@ def main() -> int:
 
     prepare = None
     if args.no_sandbox:
-        sys.path[:0] = [str(ROOT / "backend" / "tests" / "graph"), str(ROOT / "data" / "tools")]
-        from conftest import offline_prepare as prepare  # the real checks, a stand-in database
+        sys.path[:0] = [str(ROOT / "backend" / "tests"), str(ROOT / "data" / "tools")]
+        from support import offline_prepare as prepare  # the real checks, a stand-in database
 
     extra = {"prepare": prepare} if prepare else {}
     deps = GraphDeps(

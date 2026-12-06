@@ -10,6 +10,7 @@ from app.config import Settings
 from app.llm.client import LLMClient
 from app.models.fields import ExtractedData
 from app.models.state import RunEvent
+from app.observability.langfuse_utils import Tracer
 from app.sql.verify import ScriptResult, prepare_script
 
 MAX_EDITS = 10  # reviewer edits per run; stops an endless loop
@@ -30,6 +31,7 @@ class GraphDeps:
     # Replaceable so tests can run without the database
     prepare: PrepareScript = prepare_script
     max_edits: int = MAX_EDITS
+    tracer: Tracer = field(default_factory=Tracer)
     extras: dict[str, object] = field(default_factory=dict)
 
     def run_dir(self, run_id: str) -> Path:

@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from conftest import (
+from support import (
     CATEGORIES,
     classification_answer,
     fake_llm,

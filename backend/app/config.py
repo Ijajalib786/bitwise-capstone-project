@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -14,6 +15,27 @@ ALLOWED_DB_HOSTS = frozenset({"localhost", "127.0.0.1", "db"})
 # libpq treats a dbname containing "=" or a URI as a full connection string, which could
 # override the host. Plain identifiers only.
 _IDENTIFIER = r"^[A-Za-z_][A-Za-z0-9_]*$"
+
+
+# A webhook address the notifier may call. Anything else is refused, so a bad setting cannot
+# point notifications (which carry run summaries) at an arbitrary server.
+TEAMS_HOST_SUFFIXES = (
+    ".webhook.office.com",
+    ".logic.azure.com",
+    ".api.powerplatform.com",
+)
+TEAMS_HOSTS = frozenset({"outlook.office.com", "outlook.office365.com"})
+
+
+def is_allowed_teams_url(url: str) -> bool:
+    try:
+        parts = urlsplit(url)
+        host = (parts.hostname or "").lower()
+    except ValueError:
+        return False
+    if parts.scheme != "https" or parts.username or parts.password or not host:
+        return False
+    return host in TEAMS_HOSTS or host.endswith(TEAMS_HOST_SUFFIXES)
 
 
 class Settings(BaseSettings):
@@ -38,6 +60,12 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("langfuse_base_url", "langfuse_host"),
     )
     teams_webhook_url: SecretStr = SecretStr("")
+    # Where the reviewer opens a run; used for the link in notifications
+    app_base_url: str = "http://localhost:5173"
+    # Send the email text, extracted values and Claude's answers to Langfuse (never images or SQL)
+    langfuse_capture_content: bool = True
+    max_upload_mb: int = Field(15, ge=1, le=100)
+    max_upload_images: int = Field(10, ge=0, le=50)
 
     sandbox_db_host: str = "127.0.0.1"
     sandbox_db_port: int = Field(5432, ge=1, le=65535)
@@ -63,6 +91,22 @@ class Settings(BaseSettings):
         # The port is published on IPv4 only. On Windows "localhost" tries IPv6 first and
         # each connection stalls for about 5 seconds before falling back.
         return "127.0.0.1" if host == "localhost" else host
+
+    @field_validator("teams_webhook_url")
+    @classmethod
+    def _teams_url_ok(cls, value: SecretStr) -> SecretStr:
+        url = value.get_secret_value().strip()
+        if url and not is_allowed_teams_url(url):
+            raise ValueError("TEAMS_WEBHOOK_URL must be an https address of a Microsoft webhook")
+        return SecretStr(url)
+
+    @field_validator("app_base_url")
+    @classmethod
+    def _base_url_ok(cls, value: str) -> str:
+        parts = urlsplit(value)
+        if parts.scheme not in {"http", "https"} or not parts.hostname:
+            raise ValueError("APP_BASE_URL must be an http or https address")
+        return value.rstrip("/")
 
     @field_validator("app_db_path", "runs_dir")
     @classmethod
