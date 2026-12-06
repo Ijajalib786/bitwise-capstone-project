@@ -43,6 +43,7 @@ Routing: Unknown category → clarification draft; low confidence / failed check
 - Do not change a prompt without re-running `scripts\eval_llm.py`. Live runs spend credits: run them only with the user's go-ahead, cheaper model first. The Anthropic SDK in use depends on `httpx2`, not `httpx`.
 - Injection warnings come from two sources (`app/llm/injection.py`): the model's `ai_directed_text` report (covers images) and a code scan of the email text. They are warnings only, never a block, go first in `flags`, and are never passed into the reply to the sender.
 - SQL path (`app/sql`, `app/db/sandbox.py`): `build_script` re-validates every value and renders the template; no email text (notes included) may reach a script. `run_static_checks` is an allow-list (SELECT, UPDATE, BEGIN, ROLLBACK only); a row with no guard value is blocked; adding a category rule means adding a test in `tests/adversarial/`. `run_in_sandbox` refuses unchecked or altered SQL, verifies the sandbox identity and schema marker, sends only parsed SELECT/UPDATE statements, never commits, always rolls back and re-reads to prove it. Use `prepare_script` (`app/sql/verify.py`) rather than calling the pieces separately. Keep `SANDBOX_MARKER` in step with `db/schema.sql`.
+- Graph (`app/graph`): the run is saved as a plain JSON dict, never as our classes. Nodes take and return `RequestState`; clients and the sandbox come from `GraphDeps`, never the state. Start and resume runs only through `RunService`. Approval needs `can_approve` at the pause and again in `finalize`. Graph tests use `FakeLLM` and a stand-in sandbox; real-database graph tests are `-m db`.
 - Log every step as an event so it streams over SSE and lands in the audit record.
 
 ## Layout
@@ -84,6 +85,7 @@ python data/tools/sanitize_msg.py data/emails/*.msg   # strip real details from 
 python -m pytest -m db                      # database tests (needs seeded sandbox)
 python -m pytest -m llm                     # live Claude test (SPENDS CREDITS; only with the user's go-ahead)
 .\.venv\Scripts\python.exe scripts\show_sql.py E02                  # build, check and sandbox-try a golden answer (no Claude, always rolled back)
+.\.venv\Scripts\python.exe scripts\run_graph.py E02 --decision approve   # whole graph with fake Claude (no credits)
 .\.venv\Scripts\python.exe scripts\eval_llm.py --dry-run            # show prompts and call count, no network
 .\.venv\Scripts\python.exe scripts\eval_llm.py --live --model claude-sonnet-5-5 --repeat 3   # live evaluation (SPENDS CREDITS)
 python -m uvicorn app.main:app --reload --app-dir backend   # API

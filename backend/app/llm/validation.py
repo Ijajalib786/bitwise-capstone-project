@@ -18,7 +18,10 @@ _MONEY_IN_TEXT = re.compile(r"(?<![\d.,])\d{1,10}\.\d{2}(?!\d|\.\d)")
 
 
 def _flag(field: FieldValue, reasons: list[str]) -> FieldValue:
-    note = " | ".join(part for part in [field.note, *reasons] if part)
+    # A value checked again after an edit elsewhere must not collect the same reason twice
+    kept = [field.note] if field.note else []
+    kept += [r for r in reasons if not field.note or r not in field.note]
+    note = " | ".join(kept)
     return field.model_copy(update={"flagged": True, "note": note})
 
 

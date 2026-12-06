@@ -120,7 +120,8 @@ class ExecutionReport(BaseModel):
     email_ref: NonBlankStr
     classification: Classification
     extraction: ExtractedData
-    sql: NonBlankStr
+    # Kept exactly as checked: stripping it would change the SHA-256 the reports vouch for
+    sql: Annotated[str, StringConstraints(min_length=1)]
     static_report: StaticReport
     sandbox_report: SandboxReport
     review: ReviewDecision
@@ -128,6 +129,8 @@ class ExecutionReport(BaseModel):
 
     @model_validator(mode="after")
     def _only_approved_and_checked(self) -> "ExecutionReport":
+        if not self.sql.strip():
+            raise ValueError("The script is empty")
         if self.review.decision is not DecisionType.APPROVE:
             raise ValueError("An execution report requires an approve decision")
         digest = sql_digest(self.sql)

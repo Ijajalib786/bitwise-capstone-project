@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import AwareDatetime, BaseModel, Field
 
 from app.models.fields import Classification, ExtractedData, NonBlankStr
-from app.models.llm import CallRecord
+from app.models.llm import CallRecord, ClarificationDraft
 from app.models.reports import (
     ReviewDecision,
     SandboxReport,
@@ -81,15 +81,29 @@ class RequestState(BaseModel):
     status: RunStatus = RunStatus.RECEIVED
     email: EmailContent | None = None
     images: list[ImageRef] = Field(default_factory=list)
+    # How the request arrived. The input itself is kept in the run folder, never in the state.
+    source_kind: Literal["file", "pasted"] | None = None
+    source_name: str | None = None  # the uploaded file's name, for display only
+    skipped: list[SkippedPart] = Field(default_factory=list)
+    parse_warnings: list[str] = Field(default_factory=list)
     category_override: str | None = None
     classification: Classification | None = None
     extraction: ExtractedData = Field(default_factory=ExtractedData)
-    flags: list[str] = Field(default_factory=list)
+    reported_text: list[str] = Field(
+        default_factory=list
+    )  # text aimed at an AI, as the model saw it
+    validation_flags: list[str] = Field(default_factory=list)
+    flags: list[str] = Field(default_factory=list)  # warnings first, then validation flags
+    edited_fields: list[tuple[int | None, str]] = Field(default_factory=list)  # (record, field)
+    edit_count: int = 0
+    build_problems: list[str] = Field(default_factory=list)
     sql: str | None = None
     static_report: StaticReport | None = None
     sandbox_report: SandboxReport | None = None
     review: ReviewDecision | None = None
-    clarification_draft: str | None = None
+    clarification_draft: ClarificationDraft | None = None
+    package_path: str | None = None  # relative to the run folder
+    error: str | None = None
     events: list[RunEvent] = Field(default_factory=list)
     llm_calls: list[CallRecord] = Field(default_factory=list)
 
