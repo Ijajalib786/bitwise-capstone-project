@@ -2,7 +2,7 @@
 
 A human-supervised AI agent that turns payment-operations data-correction emails (text and screenshots) into validated SQL scripts. A named reviewer must approve every script, and the agent never runs a change against a real database. All data in this project is synthetic.
 
-**Status:** Phase 5 done: the LangGraph workflow runs email, review pause and package (see "Run the whole graph"). Phase 4 done on the chargeback slice: SQL is built from a template, checked by a strict rule engine and tried on the sandbox with a guaranteed rollback (see "See the SQL for a sample"). Phase 3 summary: The foundation, the seeded sandbox database, the Chargeback Status Update category, five sample emails, the email parser and the Claude layer (classify, extract, clarify, validation, scoring) exist. The live evaluation on `claude-sonnet-5-5` passed all 15 runs (5 emails x 3 repeats). The other four categories and remaining samples are still to come. The LangGraph workflow, API and UI (Phases 5-7) are still to come. Nothing here calls Claude unless you run the live evaluation.
+**Status:** Phase 6 done: REST API, live event stream (SSE), audit store, Langfuse tracing and Teams messages (see "API"). Phase 5 done: the LangGraph workflow runs email, review pause and package (see "Run the whole graph"). Phase 4 done on the chargeback slice: SQL is built from a template, checked by a strict rule engine and tried on the sandbox with a guaranteed rollback (see "See the SQL for a sample"). Phase 3 summary: The foundation, the seeded sandbox database, the Chargeback Status Update category, five sample emails, the email parser and the Claude layer (classify, extract, clarify, validation, scoring) exist. The live evaluation on `claude-sonnet-5-5` passed all 15 runs (5 emails x 3 repeats). The other four categories and remaining samples are still to come. The LangGraph workflow, API and UI (Phases 5-7) are still to come. Nothing here calls Claude unless you run the live evaluation.
 
 ## Prerequisites
 Python 3.10+ (verified on 3.13), Node.js (verified on 26 LTS), Docker Desktop, Git.
@@ -35,6 +35,13 @@ Start the API at http://localhost:8000/api/health:
 In a second terminal, start the UI at http://localhost:5173:
 ```powershell
 npm.cmd --prefix frontend run dev
+```
+
+## API
+With the API running (command above), open http://127.0.0.1:8000/docs. Submit with `POST /api/requests`, watch `GET /api/requests/{id}/events`, decide with `POST /api/requests/{id}/review`, download with `GET /api/requests/{id}/package`. The API is local only and has no login. Without `ANTHROPIC_API_KEY` it starts but refuses submissions (503). Langfuse and Teams stay off until their keys are set in `config/.env`; try them with one test message each (nothing is sent without the flag):
+```powershell
+.\.venv\Scripts\python.exe scripts\check_integrations.py --langfuse
+.\.venv\Scripts\python.exe scripts\check_integrations.py --teams
 ```
 
 ## See how an email is parsed
@@ -99,6 +106,8 @@ npm.cmd --prefix frontend run build
 - `RequestState.can_approve` requires passing static and sandbox reports for exactly the current SQL. `passed` is computed from the evidence and cannot be set by input.
 - An `ExecutionReport` can only be built for an approved script with passing checks.
 
+- The API is meant for 127.0.0.1 and trusts nothing from the client: uploads are size-capped and re-identified from bytes, run IDs are validated, approval is refused (409) unless the checks passed, and the decision time is set by the server. The Teams address is read from the environment only and never returned. Langfuse never receives images or SQL; Langfuse and Teams outages never fail a run.
+
 ## Documentation
 - [CLAUDE.md](CLAUDE.md): rules and conventions
 - [Project spec](docs/ScriptSmith_Human-Supervised_AI_Agent.docx): the original brief
@@ -106,4 +115,5 @@ npm.cmd --prefix frontend run build
 - [IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md): phased roadmap
 - [PHASE0_PLAN.md](docs/PHASE0_PLAN.md): Phase 0 tasks and exit criteria
 - [PHASE1_PLAN.md](docs/PHASE1_PLAN.md): Phase 1 first-slice plan
+- [PHASE6_PLAN.md](docs/PHASE6_PLAN.md): Phase 6 API, events, audit, tracing, notifications
 - [Expected answers](data/expected/README.md): how extraction will be scored

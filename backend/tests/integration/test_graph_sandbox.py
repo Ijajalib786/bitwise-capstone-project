@@ -1,12 +1,7 @@
 """The whole graph with the real sandbox database. Run: python -m pytest -m db"""
 
-import sys
-from pathlib import Path
-
 import pytest
-
-sys.path.insert(0, str(Path(__file__).parents[1] / "graph"))
-from conftest import CATEGORIES, fake_llm, sample  # noqa: E402
+from support import CATEGORIES, fake_llm, sample  # noqa: E402
 
 from app.config import Settings, get_settings  # noqa: E402
 from app.graph.deps import GraphDeps  # noqa: E402

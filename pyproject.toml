@@ -1,6 +1,6 @@
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
-pythonpath = ["backend", "data/tools"]
+pythonpath = ["backend", "backend/tests", "data/tools"]
 # Database tests are opt-in (python -m pytest -m db) so they fail loudly rather than skip
 addopts = "-ra -m 'not db and not llm'"
 markers = [

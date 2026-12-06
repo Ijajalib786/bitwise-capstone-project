@@ -35,7 +35,7 @@ def review_payload(state: RequestState) -> dict[str, Any]:
     }
 
 
-def _refusal(state: RequestState, decision: ReviewDecision, deps: GraphDeps) -> str | None:
+def refusal(state: RequestState, decision: ReviewDecision, deps: GraphDeps) -> str | None:
     if decision.decision is DecisionType.APPROVE and not state.can_approve:
         return (
             "Approval refused: the safety checks and the sandbox trial must pass for this script."
@@ -65,7 +65,7 @@ def run(state: RequestState, deps: GraphDeps) -> RequestState:
     except ValidationError:
         emit(state, deps, NAME, "The decision was not valid and was ignored.", "warning")
         return state
-    problem = _refusal(state, decision, deps)
+    problem = refusal(state, decision, deps)
     if problem:
         emit(state, deps, NAME, problem, "warning")
         return state

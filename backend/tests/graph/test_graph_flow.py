@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from conftest import CATEGORIES, entry, fake_llm, offline_prepare, sample
+from support import CATEGORIES, entry, fake_llm, offline_prepare, sample
 
 from app.graph.runner import RunError
 from app.llm.schemas import EXTRACT_TOOL

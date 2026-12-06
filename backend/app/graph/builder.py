@@ -52,14 +52,17 @@ def _safe_error(node: str, error: Exception) -> str:
 def _wrap(name: str, fn: NodeFn, deps: GraphDeps) -> Callable[[GraphState], GraphState]:
     def node(graph_state: GraphState) -> GraphState:
         state = RequestState.model_validate(graph_state["run"])
-        try:
-            state = fn(state, deps)
-        except GraphBubbleUp:
-            raise  # the pause for review is not an error
-        except Exception as error:
-            state.status = RunStatus.FAILED
-            state.error = _safe_error(name, error)
-            emit(state, deps, name, state.error, "error")
+        with deps.tracer.node(state.run_id, name) as span:
+            try:
+                state = fn(state, deps)
+            except GraphBubbleUp:
+                raise  # the pause for review is not an error
+            except Exception as error:
+                state.status = RunStatus.FAILED
+                state.error = _safe_error(name, error)
+                emit(state, deps, name, state.error, "error")
+                span.fail(state.error)
+            span.finish(state)
         return {"run": state.model_dump(mode="json")}
 
     node.__name__ = name
