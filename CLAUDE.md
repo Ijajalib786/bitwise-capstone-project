@@ -45,6 +45,7 @@ Routing: Unknown category → clarification draft; low confidence / failed check
 - SQL path (`app/sql`, `app/db/sandbox.py`): `build_script` re-validates every value and renders the template; no email text (notes included) may reach a script. `run_static_checks` is an allow-list (SELECT, UPDATE, BEGIN, ROLLBACK only); a row with no guard value is blocked; adding a category rule means adding a test in `tests/adversarial/`. `run_in_sandbox` refuses unchecked or altered SQL, verifies the sandbox identity and schema marker, sends only parsed SELECT/UPDATE statements, never commits, always rolls back and re-reads to prove it. Use `prepare_script` (`app/sql/verify.py`) rather than calling the pieces separately. Keep `SANDBOX_MARKER` in step with `db/schema.sql`.
 - Graph (`app/graph`): the run is saved as a plain JSON dict, never as our classes. Nodes take and return `RequestState`; clients and the sandbox come from `GraphDeps`, never the state. Start and resume runs only through `RunService`. Approval needs `can_approve` at the pause and again in `finalize`. Graph tests use `FakeLLM` and a stand-in sandbox; real-database graph tests are `-m db`.
 - API (`app/api`): clients are untrusted. Start and decide only through `ApiService`; it repeats the approval check (`human_review.refusal`) and answers 409 before resuming, stamps decision time itself, and records refused decisions. Errors are short fixed messages (`ApiError`). The Teams address comes from the environment only (never returned, never settable) and must be https on a Microsoft host. Langfuse and Teams calls must never raise into a run; Langfuse never gets images or SQL. Tests use `tests/support.py` and `tests/api/conftest.py` (`make_api`); the real-sandbox HTTP test is `-m db`.
+- UI (`frontend/src`): everything from an email or Claude is rendered as plain text, never as HTML. The UI never decides approvability: the Approve button follows the server's `can_approve` and shows its `blocked_reason`. No new packages without asking (hash router and `fetch` streaming are written in the project). Try it without credits with `scripts/dev_api_fake.py` (fake Claude, port 8001) and `frontend/vite.fake.config.ts` (port 5174).
 - Log every step as an event so it streams over SSE and lands in the audit record.
 
 ## Layout
@@ -98,6 +99,7 @@ python -m ruff format backend data/tools    # format
 npm.cmd --prefix frontend ci                # install UI packages
 npm.cmd --prefix frontend run dev           # UI
 npm.cmd --prefix frontend run build         # type-check and build UI
+.\.venv\Scripts\python.exe scripts\dev_api_fake.py --port 8001   # API with FAKE Claude, no credits (UI: vite --config vite.fake.config.ts)
 ```
 
 ## Working agreements

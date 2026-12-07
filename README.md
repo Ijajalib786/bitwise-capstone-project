@@ -2,7 +2,7 @@
 
 A human-supervised AI agent that turns payment-operations data-correction emails (text and screenshots) into validated SQL scripts. A named reviewer must approve every script, and the agent never runs a change against a real database. All data in this project is synthetic.
 
-**Status:** Phase 6 done: REST API, live event stream (SSE), audit store, Langfuse tracing and Teams messages (see "API"). Phase 5 done: the LangGraph workflow runs email, review pause and package (see "Run the whole graph"). Phase 4 done on the chargeback slice: SQL is built from a template, checked by a strict rule engine and tried on the sandbox with a guaranteed rollback (see "See the SQL for a sample"). Phase 3 summary: The foundation, the seeded sandbox database, the Chargeback Status Update category, five sample emails, the email parser and the Claude layer (classify, extract, clarify, validation, scoring) exist. The live evaluation on `claude-sonnet-5-5` passed all 15 runs (5 emails x 3 repeats). The other four categories and remaining samples are still to come. The LangGraph workflow, API and UI (Phases 5-7) are still to come. Nothing here calls Claude unless you run the live evaluation.
+**Status:** Phase 7 done: the reviewer UI (see "Use the UI"). Phase 6 done: REST API, live event stream (SSE), audit store, Langfuse tracing and Teams messages (see "API"). Phase 5 done: the LangGraph workflow runs email, review pause and package (see "Run the whole graph"). Phase 4 done on the chargeback slice: SQL is built from a template, checked by a strict rule engine and tried on the sandbox with a guaranteed rollback (see "See the SQL for a sample"). Phase 3 summary: The foundation, the seeded sandbox database, the Chargeback Status Update category, five sample emails, the email parser and the Claude layer (classify, extract, clarify, validation, scoring) exist. The live evaluation on `claude-sonnet-5-5` passed all 15 runs (5 emails x 3 repeats). The other four categories and remaining samples are still to come. The LangGraph workflow, API and UI (Phases 5-7) are still to come. Nothing here calls Claude unless you run the live evaluation.
 
 ## Prerequisites
 Python 3.10+ (verified on 3.13), Node.js (verified on 26 LTS), Docker Desktop, Git.
@@ -36,6 +36,14 @@ In a second terminal, start the UI at http://localhost:5173:
 ```powershell
 npm.cmd --prefix frontend run dev
 ```
+
+## Use the UI
+Start the API (above) and the UI (`npm.cmd --prefix frontend run dev`), then open http://localhost:5173. Submit an email, watch the live step log, review the values, flags, script and checks, then approve, edit, reject or request a clarification. The History page lists every request with its package. To try the UI **without spending credits**, start the fake-Claude API and the matching UI (ports 8001 and 5174):
+```powershell
+.\.venv\Scripts\python.exe scripts\dev_api_fake.py --port 8001
+npm.cmd --prefix frontend exec vite -- --config vite.fake.config.ts
+```
+Then open http://localhost:5174 and submit one of the sample emails in `data/emails/`.
 
 ## API
 With the API running (command above), open http://127.0.0.1:8000/docs. Submit with `POST /api/requests`, watch `GET /api/requests/{id}/events`, decide with `POST /api/requests/{id}/review`, download with `GET /api/requests/{id}/package`. The API is local only and has no login. Without `ANTHROPIC_API_KEY` it starts but refuses submissions (503). Langfuse and Teams stay off until their keys are set in `config/.env`; try them with one test message each (nothing is sent without the flag):
@@ -116,4 +124,6 @@ npm.cmd --prefix frontend run build
 - [PHASE0_PLAN.md](docs/PHASE0_PLAN.md): Phase 0 tasks and exit criteria
 - [PHASE1_PLAN.md](docs/PHASE1_PLAN.md): Phase 1 first-slice plan
 - [PHASE6_PLAN.md](docs/PHASE6_PLAN.md): Phase 6 API, events, audit, tracing, notifications
+- [PHASE7_PLAN.md](docs/PHASE7_PLAN.md): Phase 7 reviewer UI
+- [PHASE6_API_TEST_GUIDE.pdf](docs/PHASE6_API_TEST_GUIDE.pdf): how to try the API by hand
 - [Expected answers](data/expected/README.md): how extraction will be scored

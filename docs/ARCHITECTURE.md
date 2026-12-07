@@ -173,6 +173,9 @@ Implemented in `backend/app/api/`. All paths are under `/api`; the server is mea
 - **Tracing** (`app/observability/langfuse_utils.py`): a no-op without keys. One trace per run (id derived from the run id), a span per graph node, one generation per Claude call (via `TracingClient`), scores for flags, confidence, checks, sandbox and the reviewer's decision. Content (email text, values, Claude's answers) goes only when `LANGFUSE_CAPTURE_CONTENT` is true; images and SQL never go. Errors are swallowed.
 - **Teams** (`app/notify/teams.py`): Adaptive Card with run id, category, rows, flag count, status and a link. No email text or SQL. https and an allow-list of Microsoft hosts; retries with backoff; failure never affects a run.
 
+### UI (Phase 7)
+`frontend/src`: `api/` (typed client, SSE reader), `router.ts` (hash routes `#/new`, `#/requests`, `#/requests/:id`, `#/templates`), `hooks.ts` (`useRun`: detail plus step log, live while the run is active; `usePreviousSql` for the before/after diff), `pages/` (Intake, Run, History, Templates + settings) and `components/`. The Run page shows a live log while processing, the review screen while awaiting review (email and images, flags, editable values, script, diff, checks, decision bar), and a result view afterwards. The server stays the authority: the UI only displays `can_approve` and `blocked_reason`.
+
 ## 6. Code structure
 
 ```
