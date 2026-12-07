@@ -41,7 +41,7 @@ npm.cmd --prefix frontend run dev
 Start the API (above) and the UI (`npm.cmd --prefix frontend run dev`), then open http://localhost:5173. Submit an email, watch the live step log, review the values, flags, script and checks, then approve, edit, reject or request a clarification. The History page lists every request with its package. To try the UI **without spending credits**, start the fake-Claude API and the matching UI (ports 8001 and 5174):
 ```powershell
 .\.venv\Scripts\python.exe scripts\dev_api_fake.py --port 8001
-npm.cmd --prefix frontend exec vite -- --config vite.fake.config.ts
+npm.cmd --prefix frontend run dev -- --config vite.fake.config.ts
 ```
 Then open http://localhost:5174 and submit one of the sample emails in `data/emails/`.
 
